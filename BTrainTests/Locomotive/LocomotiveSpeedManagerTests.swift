@@ -41,7 +41,8 @@ class LocomotiveSpeedManagerTests: BTTestCase {
         loc.speed.accelerationProfile = .bezier
         let ic = LocomotiveSpeedManager(loc: loc, interface: MockCommandInterface())
 
-        assertChangeSpeed(loc: loc, from: 0, to: 40, [0, 1, 2, 4, 6, 8, 11, 14, 17, 19, 22, 25, 28, 31, 33, 35, 37, 38, 39, 40], ic)
+        // The first step (0) is not sent because it equals the actual speed.
+        assertChangeSpeed(loc: loc, from: 0, to: 40, [1, 2, 4, 6, 8, 11, 14, 17, 19, 22, 25, 28, 31, 33, 35, 37, 38, 39, 40], ic)
         assertChangeSpeed(loc: loc, from: 40, to: 13, [39, 38, 36, 34, 32, 29, 26, 23, 20, 18, 16, 14, 13], ic)
         assertChangeSpeed(loc: loc, from: 13, to: 14, [14], ic)
         assertChangeSpeed(loc: loc, from: 14, to: 13, [13], ic)
@@ -464,8 +465,10 @@ class LocomotiveSpeedManagerTests: BTTestCase {
         t.speed.requestedKph = 0
         let e2 = expectation(description: "Completion e2")
         ic.changeSpeed { completed in
-            // Note: completed is true because the actual speed of the train is 0 (the first changeSpeed of 80 has been cancelled)
-            XCTAssertTrue(completed)
+            // Note: completed is false. The first changeSpeed of 80 has been cancelled but its first step
+            // (above 0 kph, because a step equal to the actual speed is never sent) still reaches the locomotive,
+            // so this request has work to do and is then superseded by the next request.
+            XCTAssertFalse(completed)
             e2.fulfill()
         }
 
@@ -481,6 +484,77 @@ class LocomotiveSpeedManagerTests: BTTestCase {
         mi.resume()
 
         wait(for: [e1, e2, e3], timeout: 1.0, enforceOrder: true)
+    }
+
+    /// A request that arrives while the last step of the current request waits for the Digital Controller
+    /// acknowledgement does not cancel it: that request has sent its final speed and completes with `true`.
+    func testSpeedChangeDuringAcknowledgementOfLastStep() {
+        let t = Locomotive(id: .init(uuid: "1"), name: "CFF", address: 0)
+        t.speed.accelerationProfile = .none
+
+        let mi = MockCommandInterface()
+        let ic = LocomotiveSpeedManager(loc: t, interface: mi)
+
+        t.speed.requestedSteps = SpeedStep(value: 20)
+        mi.pause()
+        let e1 = expectation(description: "e1")
+        ic.changeSpeed { completed in
+            XCTAssertTrue(completed)
+            e1.fulfill()
+        }
+
+        // Wait for the command interface to receive the last (and only) speed command
+        waitForPendingCommand(mi)
+
+        t.speed.requestedSteps = SpeedStep(value: 10)
+        let e2 = expectation(description: "e2")
+        ic.changeSpeed { completed in
+            XCTAssertTrue(completed)
+            e2.fulfill()
+        }
+
+        mi.resume()
+
+        wait(for: [e1, e2], timeout: 1.0, enforceOrder: true)
+        XCTAssertEqual(mi.speedValues, [20, 10])
+        XCTAssertEqual(t.speed.actualSteps.value, 10)
+    }
+
+    /// A command whose only step was dropped at creation (it matched the actual speed then) but that runs
+    /// after the actual speed changed still sends the requested speed, once.
+    func testSpeedChangeWithEmptyStepList() {
+        let t = Locomotive(id: .init(uuid: "1"), name: "CFF", address: 0)
+        t.speed.accelerationProfile = .linear
+
+        let mi = MockCommandInterface()
+        let ic = LocomotiveSpeedManager(loc: t, interface: mi)
+
+        t.speed.requestedSteps = SpeedStep(value: 20)
+        mi.pause()
+        let e1 = expectation(description: "e1")
+        ic.changeSpeed { completed in
+            XCTAssertFalse(completed)
+            e1.fulfill()
+        }
+
+        // Wait for the command interface to receive the first step (2)
+        waitForPendingCommand(mi)
+
+        // Create a request equal to the actual speed: its step list is empty.
+        t.speed.actualSteps = SpeedStep(value: 14)
+        t.speed.requestedSteps = SpeedStep(value: 14)
+        let e2 = expectation(description: "e2")
+        ic.changeSpeed { completed in
+            XCTAssertTrue(completed)
+            e2.fulfill()
+        }
+
+        // The acknowledgement of the first step sets the actual speed to 2: the second request now runs.
+        mi.resume()
+
+        wait(for: [e1, e2], timeout: 1.0, enforceOrder: true)
+        XCTAssertEqual(mi.speedValues, [2, 14])
+        XCTAssertEqual(t.speed.actualSteps.value, 14)
     }
 
     private func assertChangeSpeed(loc: Locomotive, from fromSteps: UInt16, to steps: UInt16, _ expectedSteps: [UInt16], _ ic: LocomotiveSpeedManager) {
