@@ -32,9 +32,11 @@ class UnmanagedTrainOperationTests: BTTestCase {
         let layout = LayoutLoop1().newLayout()
         let p = try setup(layout: layout, fromBlockId: "b1")
 
-        connectToSimulator(doc: p.doc)
+        // The simulator stays disabled so it does not move the train and trigger feedbacks
+        // on its own, racing the feedbacks this test triggers; it only relays the speed change.
+        connectToSimulator(doc: p.doc, enable: false)
         defer {
-            disconnectFromSimulator(doc: p.doc)
+            disconnectFromSimulator(doc: p.doc, disable: false)
         }
 
         p.setTrainSpeed(LayoutFactory.DefaultMaximumSpeed)
@@ -73,9 +75,11 @@ class UnmanagedTrainOperationTests: BTTestCase {
         let p = try setup(layout: layout, fromBlockId: "b1")
         p.train.isTailDetected = true
 
-        connectToSimulator(doc: p.doc)
+        // The simulator stays disabled so it does not move the train and trigger feedbacks
+        // on its own, racing the feedbacks this test triggers; it only relays the speed change.
+        connectToSimulator(doc: p.doc, enable: false)
         defer {
-            disconnectFromSimulator(doc: p.doc)
+            disconnectFromSimulator(doc: p.doc, disable: false)
         }
 
         p.setTrainSpeed(LayoutFactory.DefaultMaximumSpeed)

@@ -11,6 +11,7 @@
 // WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 import Foundation
+import XCTest
 
 @testable import BTrain
 
@@ -21,9 +22,16 @@ extension LayoutController {
     /// - It's leading blocks and turnouts are settled
     /// A locomotive is considered settled when:
     /// - It's requested speed is equal to its actual speed
-    func waitUntilSettled() {
+    ///
+    /// Fails the test (instead of hanging the whole test run) when nothing settles within `timeout` seconds.
+    func waitUntilSettled(timeout: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line) {
+        let deadline = Date(timeIntervalSinceNow: timeout)
         var drain = true
         while drain {
+            guard Date() < deadline else {
+                XCTFail("Layout did not settle within \(timeout) seconds", file: file, line: line)
+                return
+            }
             drain = false
             for loc in layout.locomotives.elements {
                 if loc.speed.requestedSteps != loc.speed.actualSteps {

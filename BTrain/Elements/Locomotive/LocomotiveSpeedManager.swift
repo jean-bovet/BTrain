@@ -182,13 +182,14 @@ final class LocomotiveSpeedManager {
 
         assert(command.status == .working, "Only working speed command expected!")
 
-        var steps: SpeedStep
+        // The step list can be empty from the start when its only step was dropped because
+        // it matched the actual speed at the time the command was created: send the requested steps.
+        let steps = command.steps.isEmpty ? command.requestedSteps : command.steps.removeFirst()
+
+        // Finish as soon as the last step is sent, so the final speed is sent only once.
         if command.steps.isEmpty {
             command.status = .finished
             timer.invalidate()
-            steps = command.requestedSteps
-        } else {
-            steps = command.steps.removeFirst()
         }
 
         let value = interface.speedValue(for: steps, decoder: loc.decoder)
