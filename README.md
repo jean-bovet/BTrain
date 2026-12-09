@@ -136,7 +136,7 @@ BTrain collects nothing about its users. It has no analytics, crash reporter, ac
 
 - **Network:** BTrain talks only to the Märklin Central Station 3 whose address you type in, over your local network. The built-in simulator listens locally on your Mac and sends nothing elsewhere.
 - **What is stored:** the layout documents you save (blocks, turnouts, trains, routes and settings), as files in the place you choose on your Mac. Nothing is uploaded.
-- **Your data:** deleting a layout file deletes its data. BTrain keeps no other copy.
+- **Your data:** deleting a layout file deletes its layout data. BTrain's few app settings (for example debug options) stay in the macOS preferences on your Mac and never leave it.
 - **Contact:** open an issue in this repository's [issue tracker](https://github.com/jean-bovet/BTrain/issues).
 
 **Copyright 2021-22 Jean Bovet**
