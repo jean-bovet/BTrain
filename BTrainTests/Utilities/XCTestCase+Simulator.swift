@@ -14,6 +14,10 @@
 import XCTest
 
 extension XCTestCase {
+    /// How long to wait for the simulator to answer. Generous, because a busy machine (or a CI runner)
+    /// can take more than half a second to connect; a passing test does not wait longer.
+    var simulatorTimeout: TimeInterval { 5 }
+
     func connectToSimulator(doc: LayoutDocument, enable: Bool = true) {
         let c = expectation(description: "connect")
         doc.simulator.turnoutSpeed = 0
@@ -21,7 +25,7 @@ extension XCTestCase {
             c.fulfill()
         }
 
-        waitForExpectations(timeout: 0.5, handler: nil)
+        waitForExpectations(timeout: simulatorTimeout, handler: nil)
 
         if enable {
             let e = expectation(description: "enable")
@@ -29,7 +33,7 @@ extension XCTestCase {
                 e.fulfill()
             }
 
-            waitForExpectations(timeout: 0.5, handler: nil)
+            waitForExpectations(timeout: simulatorTimeout, handler: nil)
         }
     }
 
@@ -40,7 +44,7 @@ extension XCTestCase {
                 d.fulfill()
             }
 
-            waitForExpectations(timeout: 0.5, handler: nil)
+            waitForExpectations(timeout: simulatorTimeout, handler: nil)
         }
 
         let e = expectation(description: "disconnect")
@@ -48,7 +52,7 @@ extension XCTestCase {
             e.fulfill()
         }
 
-        waitForExpectations(timeout: 0.5, handler: nil)
+        waitForExpectations(timeout: simulatorTimeout, handler: nil)
     }
 
     func go(doc: LayoutDocument) {
@@ -58,7 +62,7 @@ extension XCTestCase {
             goCommand.fulfill()
         }
 
-        wait(for: [goCommand], timeout: 0.5)
+        wait(for: [goCommand], timeout: simulatorTimeout)
     }
 
     func stop(doc: LayoutDocument) {
@@ -66,6 +70,6 @@ extension XCTestCase {
         doc.layoutController.stop {
             stopCommand.fulfill()
         }
-        wait(for: [stopCommand], timeout: 0.5)
+        wait(for: [stopCommand], timeout: simulatorTimeout)
     }
 }
